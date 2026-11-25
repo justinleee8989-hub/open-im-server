@@ -181,6 +181,9 @@ type CallbackBeforeInviteUserToGroupReq struct {
 	GroupID         string   `json:"groupID"`
 	Reason          string   `json:"reason"`
 	InvitedUserIDs  []string `json:"invitedUserIDs"`
+	// InviterUserID is who asked for the invitation, so the business server can apply the
+	// invited users' "who can add me to a group" settings.
+	InviterUserID string `json:"inviterUserID"`
 }
 type CallbackBeforeInviteUserToGroupResp struct {
 	CommonCallbackResp
