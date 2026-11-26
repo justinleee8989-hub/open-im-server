@@ -484,12 +484,9 @@ func (c *conversationServer) CreateGroupChatConversations(ctx context.Context, r
 		return nil, err
 	}
 	// Their apps make the conversation from the join notice with auto-delete off; this has them
-	// sync the time they got. It is sent as the system: whoever added them may not send it.
-	if existingArgs != nil && len(c.config.Share.IMAdminUser.UserIDs) > 0 {
-		adminCtx := mcontext.SetOpUserID(ctx, c.config.Share.IMAdminUser.UserIDs[0])
-		for _, userID := range req.UserIDs {
-			c.conversationNotificationSender.ConversationChangeNotification(adminCtx, userID, []string{conversation.ConversationID})
-		}
+	// sync the time they got.
+	if existingArgs != nil {
+		c.systemConversationChange(ctx, req.UserIDs, conversation.ConversationID)
 	}
 
 	c.webhookAfterCreateGroupChatConversations(ctx, &c.config.WebhooksConfig.AfterCreateGroupChatConversations, &conversation)
@@ -557,10 +554,21 @@ func (c *conversationServer) SetConversationMaxSeq(ctx context.Context, req *pbc
 		map[string]any{"max_seq": req.MaxSeq}); err != nil {
 		return nil, err
 	}
-	for _, userID := range req.OwnerUserID {
-		c.conversationNotificationSender.ConversationChangeNotification(ctx, userID, []string{req.ConversationID})
-	}
+	c.systemConversationChange(ctx, req.OwnerUserID, req.ConversationID)
 	return &pbconversation.SetConversationMaxSeqResp{}, nil
+}
+
+// systemConversationChange tells userIDs' apps that conversationID changed, as the system. It is
+// for changes made to their conversations by someone else (they joined or left a group): SendMsg
+// lets only the user themself or an admin send in their name, so whoever invited, approved or
+// removed them would be refused.
+func (c *conversationServer) systemConversationChange(ctx context.Context, userIDs []string, conversationID string) {
+	if adminIDs := c.config.Share.IMAdminUser.UserIDs; len(adminIDs) > 0 {
+		ctx = mcontext.SetOpUserID(ctx, adminIDs[0])
+	}
+	for _, userID := range userIDs {
+		c.conversationNotificationSender.ConversationChangeNotification(ctx, userID, []string{conversationID})
+	}
 }
 
 func (c *conversationServer) SetConversationMinSeq(ctx context.Context, req *pbconversation.SetConversationMinSeqReq) (*pbconversation.SetConversationMinSeqResp, error) {
