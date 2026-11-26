@@ -284,6 +284,12 @@ func (c *conversationServer) SetConversations(ctx context.Context, req *pbconver
 			return nil, err
 		}
 	}
+	// A group's auto-delete time is the group's, the same in every member's conversation (people
+	// who join later are given it from them): only the system sets it, for all members at once.
+	if (req.Conversation.IsMsgDestruct != nil || req.Conversation.MsgDestructTime != nil) &&
+		msgprocessor.IsGroupConversationID(req.Conversation.ConversationID) && !authverify.IsAdmin(ctx) {
+		return nil, servererrs.ErrNoPermission.WrapMsg("a group's auto-delete time is set for the whole group")
+	}
 	if req.Conversation.ConversationType == constant.WriteGroupChatType {
 		groupInfo, err := c.groupClient.GetGroupInfo(ctx, req.Conversation.GroupID)
 		if err != nil {
@@ -440,6 +446,11 @@ func (c *conversationServer) CreateSingleChatConversations(ctx context.Context, 
 	return &pbconversation.CreateSingleChatConversationsResp{}, nil
 }
 
+// CreateGroupChatConversations gives userIDs the group's conversation. Callers pass either the
+// whole group, owner included (its first message: msgtransfer), or only people joining it (an
+// invite or an approved request: the group's member notifications), never the owner, who is
+// there from the start. Which of the two it is decides whether conversations people already
+// have are brought up to the group's auto-delete time; see groupMsgDestruct.
 func (c *conversationServer) CreateGroupChatConversations(ctx context.Context, req *pbconversation.CreateGroupChatConversationsReq) (*pbconversation.CreateGroupChatConversationsResp, error) {
 	var conversation dbModel.Conversation
 

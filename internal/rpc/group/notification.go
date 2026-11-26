@@ -605,6 +605,7 @@ func (g *NotificationSender) groupApplicationAgreeMemberEnterNotification(ctx co
 			return err
 		}
 	}
+	// Only the people joining, never the owner: see CreateGroupChatConversations.
 	if err := g.conversationClient.CreateGroupChatConversations(ctx, groupID, entrantUserID); err != nil {
 		return err
 	}
@@ -657,6 +658,7 @@ func (g *NotificationSender) MemberEnterNotification(ctx context.Context, groupI
 			return err
 		}
 	}
+	// Only the people joining, never the owner: see CreateGroupChatConversations.
 	if err := g.conversationClient.CreateGroupChatConversations(ctx, groupID, []string{entrantUserID}); err != nil {
 		return err
 	}

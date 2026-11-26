@@ -293,6 +293,7 @@ func (och *OnlineHistoryRedisConsumerHandler) handleMsg(ctx context.Context, key
 				} else {
 					log.ZInfo(ctx, "GetGroupMemberIDs end")
 
+					// The whole group, owner included: see CreateGroupChatConversations.
 					if err := och.conversationClient.CreateGroupChatConversations(ctx, msg.GroupID, userIDs); err != nil {
 						log.ZWarn(ctx, "single chat first create conversation error", err,
 							"conversationID", conversationID)
