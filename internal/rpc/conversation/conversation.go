@@ -42,6 +42,7 @@ import (
 	"github.com/openimsdk/tools/discovery"
 	"github.com/openimsdk/tools/errs"
 	"github.com/openimsdk/tools/log"
+	"github.com/openimsdk/tools/mcontext"
 	"github.com/openimsdk/tools/utils/datautil"
 )
 
@@ -470,6 +471,14 @@ func (c *conversationServer) CreateGroupChatConversations(ctx context.Context, r
 	}
 	if err := c.msgClient.SetUserConversationMaxSeq(ctx, conversation.ConversationID, req.UserIDs, 0); err != nil {
 		return nil, err
+	}
+	// Their apps make the conversation from the join notice with auto-delete off; this has them
+	// sync the time they got. It is sent as the system: whoever added them may not send it.
+	if existingArgs != nil && len(c.config.Share.IMAdminUser.UserIDs) > 0 {
+		adminCtx := mcontext.SetOpUserID(ctx, c.config.Share.IMAdminUser.UserIDs[0])
+		for _, userID := range req.UserIDs {
+			c.conversationNotificationSender.ConversationChangeNotification(adminCtx, userID, []string{conversation.ConversationID})
+		}
 	}
 
 	c.webhookAfterCreateGroupChatConversations(ctx, &c.config.WebhooksConfig.AfterCreateGroupChatConversations, &conversation)
