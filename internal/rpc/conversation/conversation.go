@@ -446,6 +446,11 @@ func (c *conversationServer) CreateGroupChatConversations(ctx context.Context, r
 	conversation.GroupID = req.GroupID
 	conversation.ConversationType = constant.ReadGroupChatType
 	conversation.CreateTime = time.Now()
+	owner, source := c.groupMsgDestruct(ctx, req.GroupID, conversation.ConversationID)
+	if source != nil {
+		conversation.IsMsgDestruct = source.IsMsgDestruct
+		conversation.MsgDestructTime = source.MsgDestructTime
+	}
 
 	if err := c.webhookBeforeCreateGroupChatConversations(ctx, &c.config.WebhooksConfig.BeforeCreateGroupChatConversations, &conversation); err != nil {
 		return nil, err
@@ -458,9 +463,41 @@ func (c *conversationServer) CreateGroupChatConversations(ctx context.Context, r
 	if err := c.msgClient.SetUserConversationMaxSeq(ctx, conversation.ConversationID, req.UserIDs, 0); err != nil {
 		return nil, err
 	}
+	// Someone who comes back keeps the conversation they had, with the time it had when they left.
+	// Only for people joining: a call that includes the owner covers the whole group (it is being
+	// created, or its first message is through), whose conversations already agree, and writing
+	// them could undo a time being set at that moment.
+	if source != nil && !datautil.Contain(owner, req.UserIDs...) {
+		if err := c.conversationDatabase.UpdateUsersConversationField(ctx, req.UserIDs, conversation.ConversationID, map[string]any{
+			"is_msg_destruct": source.IsMsgDestruct, "msg_destruct_time": source.MsgDestructTime,
+		}); err != nil {
+			log.ZWarn(ctx, "joining members keep their old auto-delete time", err, "groupID", req.GroupID, "userIDs", req.UserIDs)
+		}
+	}
 
 	c.webhookAfterCreateGroupChatConversations(ctx, &c.config.WebhooksConfig.AfterCreateGroupChatConversations, &conversation)
 	return &pbconversation.CreateGroupChatConversationsResp{}, nil
+}
+
+// groupMsgDestruct is a group's auto-delete time for a member who joins: every member's own
+// conversation holds it, set for all of them at once, and the owner's is read. It is nil when
+// there is none yet (the group is being created) or it cannot be read; the member then starts
+// with it off, and joining goes on.
+func (c *conversationServer) groupMsgDestruct(ctx context.Context, groupID, conversationID string) (owner string, source *dbModel.Conversation) {
+	info, err := c.groupClient.GetGroupInfo(ctx, groupID)
+	if err != nil || info.OwnerUserID == "" {
+		log.ZWarn(ctx, "group owner unknown; joining members start without auto-delete", err, "groupID", groupID)
+		return "", nil
+	}
+	conversations, err := c.conversationDatabase.FindConversations(ctx, info.OwnerUserID, []string{conversationID})
+	if err != nil {
+		log.ZWarn(ctx, "owner's conversation unreadable; joining members start without auto-delete", err, "groupID", groupID)
+		return info.OwnerUserID, nil
+	}
+	if len(conversations) == 0 {
+		return info.OwnerUserID, nil
+	}
+	return info.OwnerUserID, conversations[0]
 }
 
 func (c *conversationServer) SetConversationMaxSeq(ctx context.Context, req *pbconversation.SetConversationMaxSeqReq) (*pbconversation.SetConversationMaxSeqResp, error) {
