@@ -25,9 +25,11 @@ import (
 	"github.com/openimsdk/protocol/constant"
 	"github.com/openimsdk/tools/db/pagination"
 	"github.com/openimsdk/tools/db/tx"
+	"github.com/openimsdk/tools/errs"
 	"github.com/openimsdk/tools/log"
 	"github.com/openimsdk/tools/utils/datautil"
 	"github.com/openimsdk/tools/utils/stringutil"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 type ConversationDatabase interface {
@@ -313,7 +315,32 @@ func (c *conversationDatabase) SetUserConversations(ctx context.Context, ownerUs
 //	return c.cache.GetSuperGroupRecvMsgNotNotifyUserIDs(ctx, groupID)
 //}
 
+// groupConversationAttempts bounds CreateGroupChatConversation's retries after a duplicate key.
+const groupConversationAttempts = 3
+
+// CreateGroupChatConversation can run for the same people at once: msgtransfer creates the
+// conversation for the whole group on its first message while an invite or an approved request
+// creates it for the people joining. Whichever inserts second hits the unique index on
+// (owner_user_id, conversation_id) and, without a retry, none of its people get the
+// conversation (the first members lose the group from their list). A retry finds the rows the
+// other made and creates only the rest.
 func (c *conversationDatabase) CreateGroupChatConversation(ctx context.Context, groupID string, userIDs []string, conversation *relationtb.Conversation, existingArgs map[string]any) error {
+	var err error
+	for attempt := 1; attempt <= groupConversationAttempts; attempt++ {
+		err = c.createGroupChatConversation(ctx, groupID, userIDs, conversation, existingArgs)
+		if err == nil || !isDuplicateKey(err) {
+			return err
+		}
+		log.ZWarn(ctx, "group conversation created concurrently; retrying", err, "groupID", groupID, "attempt", attempt)
+	}
+	return err
+}
+
+func isDuplicateKey(err error) bool {
+	return mongo.IsDuplicateKeyError(err) || mongo.IsDuplicateKeyError(errs.Unwrap(err))
+}
+
+func (c *conversationDatabase) createGroupChatConversation(ctx context.Context, groupID string, userIDs []string, conversation *relationtb.Conversation, existingArgs map[string]any) error {
 	return c.tx.Transaction(ctx, func(ctx context.Context) error {
 		cache := c.cache.CloneConversationCache()
 		conversationID := conversation.ConversationID
