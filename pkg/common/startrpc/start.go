@@ -65,7 +65,7 @@ func Start[T any](ctx context.Context, disc *conf.Discovery, circuitBreakerConfi
 	options = append(options,
 		grpcsrv.GrpcServerMetadataContext(),
 		grpcsrv.GrpcServerErrorConvert(),
-		grpcsrv.GrpcServerLogger(),
+		redactedServerLogger(),
 		grpcsrv.GrpcServerRequestValidate(),
 		grpcsrv.GrpcServerPanicCapture(),
 	)
@@ -150,7 +150,7 @@ func Start[T any](ctx context.Context, disc *conf.Discovery, circuitBreakerConfi
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithDefaultServiceConfig(fmt.Sprintf(`{"LoadBalancingPolicy": "%s"}`, "round_robin")),
 
-		grpccli.GrpcClientLogger(),
+		redactedClientLogger(),
 		grpccli.GrpcClientContext(),
 		grpccli.GrpcClientErrorConvert(),
 	)
