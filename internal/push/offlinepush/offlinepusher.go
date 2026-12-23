@@ -16,6 +16,7 @@ package offlinepush
 
 import (
 	"context"
+	"github.com/openimsdk/open-im-server/v3/internal/push/offlinepush/apns"
 	"github.com/openimsdk/open-im-server/v3/internal/push/offlinepush/dummy"
 	"github.com/openimsdk/open-im-server/v3/internal/push/offlinepush/fcm"
 	"github.com/openimsdk/open-im-server/v3/internal/push/offlinepush/getui"
@@ -27,9 +28,10 @@ import (
 )
 
 const (
-	geTUI    = "getui"
-	firebase = "fcm"
-	jPush    = "jpush"
+	geTUI     = "getui"
+	firebase  = "fcm"
+	jPush     = "jpush"
+	appleAPNs = "apns"
 )
 
 // OfflinePusher Offline Pusher.
@@ -47,6 +49,8 @@ func NewOfflinePusher(pushConf *config.Push, cache cache.ThirdCache, fcmConfigPa
 		return fcm.NewClient(pushConf, cache, fcmConfigPath)
 	case jPush:
 		offlinePusher = jpush.NewClient(pushConf)
+	case appleAPNs:
+		return apns.NewClient(pushConf, cache, fcmConfigPath)
 	default:
 		offlinePusher = dummy.NewClient()
 	}

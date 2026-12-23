@@ -35,7 +35,7 @@ prometheus:
   ports:
 
 maxConcurrentWorkers: 3
-#Use geTui for offline push notifications, or choose fcm or jpns; corresponding configuration settings must be specified.
+#Use geTui for offline push notifications, or choose fcm, jpns or apns; corresponding configuration settings must be specified.
 enable:
 getui:
   pushUrl: https://restapi.getui.com/v2/$appId
@@ -48,6 +48,14 @@ fcm:
   # Prioritize using file paths. If the file path is empty, use URL
   filePath:   # File path is concatenated with the parameters passed in through - c(`mage` default pass in `config/`) and filePath.
   authURL:   #  Must start with https or http.
+# apns: Apple's push service directly, for iOS only. keyFile (.p8, relative to this directory), its
+# keyID, the Apple team ID and the app's bundle ID (topic). iosPush.production picks the environment
+# tried first; a token the other one issued is sent there.
+apns:
+  keyFile:
+  keyID:
+  teamID:
+  topic:
 jpush:
   appKey:
   masterSecret:
@@ -56,7 +64,7 @@ jpush:
 
 # iOS system push sound and badge count
 iosPush:
-  pushSound: xxx
+  pushSound: default
   badgeCount: true
   production: false
 

@@ -279,6 +279,14 @@ type Push struct {
 		PushURL      string `yaml:"pushURL"`
 		PushIntent   string `yaml:"pushIntent"`
 	} `yaml:"jpush"`
+	// APNs: Apple's push service, directly (enable: apns). KeyFile is the .p8 key, relative to
+	// the configuration directory; Topic is the iOS app's bundle ID.
+	APNs struct {
+		KeyFile string `yaml:"keyFile"`
+		KeyID   string `yaml:"keyID"`
+		TeamID  string `yaml:"teamID"`
+		Topic   string `yaml:"topic"`
+	} `yaml:"apns"`
 	IOSPush struct {
 		PushSound  string `yaml:"pushSound"`
 		BadgeCount bool   `yaml:"badgeCount"`

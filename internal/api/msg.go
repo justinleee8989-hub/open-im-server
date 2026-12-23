@@ -344,6 +344,8 @@ func (m *MessageApi) SendBusinessNotification(c *gin.Context) {
 		RecvGroupID      string `json:"recvGroupID"`
 		SendMsg          bool   `json:"sendMsg"`
 		ReliabilityLevel *int   `json:"reliabilityLevel"`
+		// With it, a receiver that is not online also gets an offline push (a call ringing).
+		OfflinePushInfo *sdkws.OfflinePushInfo `json:"offlinePushInfo"`
 	}{}
 	if err := c.BindJSON(&req); err != nil {
 		apiresp.GinError(c, errs.ErrArgs.WithDetail(err.Error()).Wrap())
@@ -390,7 +392,9 @@ func (m *MessageApi) SendBusinessNotification(c *gin.Context) {
 				IsSendMsg:        req.SendMsg,
 				ReliabilityLevel: *req.ReliabilityLevel,
 				UnreadCount:      false,
+				OfflinePush:      config.OfflinePushConfig{Enable: req.OfflinePushInfo != nil},
 			}, nil),
+			OfflinePushInfo: req.OfflinePushInfo,
 		},
 	}
 	respPb, err := m.Client.SendMsg(c, &sendMsgReq)
