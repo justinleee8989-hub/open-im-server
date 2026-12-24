@@ -26,6 +26,8 @@ import (
 	"google.golang.org/grpc"
 
 	conf "github.com/openimsdk/open-im-server/v3/pkg/common/config"
+	"github.com/openimsdk/open-im-server/v3/pkg/common/storage/cache/redis"
+	"github.com/openimsdk/open-im-server/v3/pkg/dbbuild"
 	"github.com/openimsdk/tools/discovery"
 	"github.com/openimsdk/tools/log"
 	"github.com/openimsdk/tools/utils/datautil"
@@ -46,7 +48,12 @@ func Start(ctx context.Context, config *Config, client discovery.SvcDiscoveryReg
 		return err
 	}
 
-	router, err := newGinRouter(ctx, client, config)
+	// The VoIP token route writes the push cache itself (see package voiptoken for why).
+	rdb, err := dbbuild.NewBuilder(&config.Mongo, &config.Redis).Redis(ctx)
+	if err != nil {
+		return err
+	}
+	router, err := newGinRouter(ctx, client, config, redis.NewThirdCache(rdb))
 	if err != nil {
 		return err
 	}

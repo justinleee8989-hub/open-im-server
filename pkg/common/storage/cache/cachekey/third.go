@@ -25,6 +25,12 @@ const (
 	userBadgeUnreadCountSum = "USER_BADGE_UNREAD_COUNT_SUM:"
 )
 
+// VoIPPlatformID is the FCM token slot (GetFcmAccountTokenKey) of an iPhone's PushKit (VoIP) token,
+// beside its notification token (constant.IOSPlatformID); not one of OpenIM's platforms. The chat
+// service keeps it (/third/voip_token) for an iPhone that shows calls in the system's call banner
+// (LiveCommunicationKit, iOS 17.4+), and the APNs channel sends a call's push there.
+const VoIPPlatformID = 101
+
 func GetFcmAccountTokenKey(account string, platformID int) string {
 	return fmcToken + account + ":" + strconv.Itoa(platformID)
 }
