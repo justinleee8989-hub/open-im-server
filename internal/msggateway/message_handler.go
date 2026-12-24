@@ -23,6 +23,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/openimsdk/protocol/constant"
 	"github.com/openimsdk/protocol/msg"
 	"github.com/openimsdk/protocol/push"
 	"github.com/openimsdk/protocol/sdkws"
@@ -146,6 +147,15 @@ func (g *GrpcHandler) GetSeq(ctx context.Context, data *Req) ([]byte, error) {
 	return c, nil
 }
 
+// isNotificationContentType says whether contentType is one of the server's notifications. The
+// message RPC lets these through without the blacklist, group-member and mute checks, because the
+// server sends them itself on behalf of the user who acted (pkg/notification). A client connection
+// must never send one: it would reach users who blocked it and groups it is not in, and could
+// forge "group dismissed" or "you were removed" notices.
+func isNotificationContentType(contentType int32) bool {
+	return contentType >= constant.NotificationBegin && contentType <= constant.NotificationEnd
+}
+
 // SendMessage handles the sending of messages through gRPC. It unmarshals the request data,
 // validates the message, and then sends it using the message RPC client.
 func (g *GrpcHandler) SendMessage(ctx context.Context, data *Req) ([]byte, error) {
@@ -156,6 +166,9 @@ func (g *GrpcHandler) SendMessage(ctx context.Context, data *Req) ([]byte, error
 
 	if err := g.validate.Struct(&msgData); err != nil {
 		return nil, errs.WrapMsg(err, "SendMessage: message data validation failed", "action", "validate", "dataType", "MsgData")
+	}
+	if isNotificationContentType(msgData.ContentType) {
+		return nil, errs.ErrNoPermission.WrapMsg("clients cannot send notification messages", "contentType", msgData.ContentType)
 	}
 
 	req := msg.SendMsgReq{MsgData: &msgData}
