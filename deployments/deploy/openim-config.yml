@@ -316,8 +316,8 @@ data:
       ports: [ 12280 ]
 
 
-    # Does sending messages require friend verification
-    friendVerify: false
+    # Does sending messages require friend verification (XIM: only friends message each other)
+    friendVerify: true
 
   openim-rpc-third.yml: |
     rpc:
