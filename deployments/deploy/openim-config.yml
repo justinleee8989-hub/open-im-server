@@ -342,6 +342,8 @@ data:
     object:
       # Use MinIO as object storage, or set to "cos", "oss", "kodo", "aws", while also configuring the corresponding settings
       enable: minio
+      # Largest file one upload may store, in bytes; 0 takes the default, 536870912 (512 MiB).
+      maxUploadSize: 0
       cos:
         bucketURL: https://temp-1252357374.cos.ap-chengdu.myqcloud.com
         secretID:

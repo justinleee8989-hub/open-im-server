@@ -63,7 +63,7 @@ func (t *thirdServer) PartSize(ctx context.Context, req *third.PartSizeReq) (*th
 const DefaultMaxUploadSize int64 = 512 << 20
 
 func (t *thirdServer) maxUploadSize() int64 {
-	if t.config != nil && t.config.RpcConfig.Object.MaxUploadSize > 0 {
+	if t.config.RpcConfig.Object.MaxUploadSize > 0 {
 		return t.config.RpcConfig.Object.MaxUploadSize
 	}
 	return DefaultMaxUploadSize
@@ -75,8 +75,8 @@ func (t *thirdServer) checkUploadSize(size int64) error {
 	if size < 0 {
 		return errs.ErrArgs.WrapMsg("size must not be negative")
 	}
-	if max := t.maxUploadSize(); size > max {
-		return errs.ErrArgs.WrapMsg("file too large", "size", size, "max", max)
+	if limit := t.maxUploadSize(); size > limit {
+		return errs.ErrArgs.WrapMsg("file too large", "size", size, "max", limit)
 	}
 	return nil
 }

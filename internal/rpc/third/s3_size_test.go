@@ -41,10 +41,10 @@ func (s *sizeS3) SetObject(context.Context, *model.Object) error {
 	return nil
 }
 
-func sizeServer(max int64) (*thirdServer, *sizeS3) {
+func sizeServer(limit int64) (*thirdServer, *sizeS3) {
 	db := &sizeS3{}
 	conf := &Config{}
-	conf.RpcConfig.Object.MaxUploadSize = max
+	conf.RpcConfig.Object.MaxUploadSize = limit
 	return &thirdServer{s3dataBase: db, config: conf}, db
 }
 
