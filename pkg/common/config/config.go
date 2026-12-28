@@ -346,6 +346,9 @@ type Third struct {
 		Oss    Oss    `yaml:"oss"`
 		Kodo   Kodo   `yaml:"kodo"`
 		Aws    Aws    `yaml:"aws"`
+		// MaxUploadSize is the largest file one upload may store, in bytes; 0 takes the default
+		// (512 MiB).
+		MaxUploadSize int64 `yaml:"maxUploadSize"`
 	} `yaml:"object"`
 	RateLimiter    RateLimiter    `yaml:"rateLimiter"`
 	CircuitBreaker CircuitBreaker `yaml:"circuitBreaker"`

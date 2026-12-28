@@ -18,8 +18,8 @@ prometheus:
   ports:
 
 
-# Does sending messages require friend verification
-friendVerify: false
+# Does sending messages require friend verification (XIM: only friends message each other)
+friendVerify: true
 
 ratelimiter:
   # Whether to enable rate limiting

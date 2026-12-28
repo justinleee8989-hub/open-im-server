@@ -71,24 +71,7 @@ func (m *msgServer) messageVerification(ctx context.Context, data *msg.SendMsgRe
 		if authverify.CheckSystemAccount(ctx, u.AppMangerLevel) {
 			return nil
 		}
-		black, err := m.FriendLocalCache.IsBlack(ctx, data.MsgData.SendID, data.MsgData.RecvID)
-		if err != nil {
-			return err
-		}
-		if black {
-			return servererrs.ErrBlockedByPeer.Wrap()
-		}
-		if m.config.RpcConfig.FriendVerify {
-			friend, err := m.FriendLocalCache.IsFriend(ctx, data.MsgData.SendID, data.MsgData.RecvID)
-			if err != nil {
-				return err
-			}
-			if !friend {
-				return servererrs.ErrNotPeersFriend.Wrap()
-			}
-			return nil
-		}
-		return nil
+		return m.checkPeerRelation(ctx, data.MsgData.SendID, data.MsgData.RecvID)
 	case constant.ReadGroupChatType:
 		groupInfo, err := m.GroupLocalCache.GetGroupInfo(ctx, data.MsgData.GroupID)
 		if err != nil {
@@ -211,4 +194,28 @@ func (m *msgServer) modifyMessageByUserMessageReceiveOpt(ctx context.Context, us
 		return true, nil
 	}
 	return true, nil
+}
+
+// checkPeerRelation is the single-chat rule for what one user sends to another: refused when the
+// peer blocked them (1302), and with friendVerify when they are not the peer's friend (1303).
+// Sending and revoking one's own message both go by it (XIM: only friends message each other).
+func (m *msgServer) checkPeerRelation(ctx context.Context, sendID, recvID string) error {
+	black, err := m.relations.IsBlack(ctx, sendID, recvID)
+	if err != nil {
+		return err
+	}
+	if black {
+		return servererrs.ErrBlockedByPeer.Wrap()
+	}
+	if !m.config.RpcConfig.FriendVerify {
+		return nil
+	}
+	friend, err := m.relations.IsFriend(ctx, sendID, recvID)
+	if err != nil {
+		return err
+	}
+	if !friend {
+		return servererrs.ErrNotPeersFriend.Wrap()
+	}
+	return nil
 }

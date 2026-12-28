@@ -23,6 +23,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/openimsdk/protocol/constant"
 	"github.com/openimsdk/protocol/msg"
 	"github.com/openimsdk/protocol/push"
 	"github.com/openimsdk/protocol/sdkws"
@@ -156,6 +157,11 @@ func (g *GrpcHandler) SendMessage(ctx context.Context, data *Req) ([]byte, error
 
 	if err := g.validate.Struct(&msgData); err != nil {
 		return nil, errs.WrapMsg(err, "SendMessage: message data validation failed", "action", "validate", "dataType", "MsgData")
+	}
+	// Notifications skip the blacklist, group-member and mute checks in the message RPC because the
+	// server sends them itself; a client must not, or it could forge "group dismissed" notices.
+	if msgData.ContentType >= constant.NotificationBegin && msgData.ContentType <= constant.NotificationEnd {
+		return nil, errs.ErrNoPermission.WrapMsg("clients cannot send notification messages", "contentType", msgData.ContentType)
 	}
 
 	req := msg.SendMsgReq{MsgData: &msgData}
