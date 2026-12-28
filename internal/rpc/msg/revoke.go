@@ -70,8 +70,9 @@ func (m *msgServer) RevokeMsg(ctx context.Context, req *msg.RevokeMsgReq) (*msg.
 			if err := authverify.CheckAccess(ctx, msgs[0].SendID); err != nil {
 				return nil, err
 			}
-			// Revoking is sending a change to the peer: the same rule as sending (verify.go), so a
-			// user who is no longer the peer's friend cannot revoke what they sent before.
+			// Same rule as messageVerification: someone blocked by, or no longer a friend of, the peer
+			// cannot revoke what they sent. A system-account user (the target's own level, not the
+			// caller's) is exempt, as when sending.
 			if msgs[0].RecvID != msgs[0].SendID && !authverify.CheckSystemAccount(ctx, user.AppMangerLevel) {
 				if err := m.checkPeerRelation(ctx, msgs[0].SendID, msgs[0].RecvID); err != nil {
 					return nil, err

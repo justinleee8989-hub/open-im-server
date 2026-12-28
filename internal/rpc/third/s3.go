@@ -57,24 +57,21 @@ func (t *thirdServer) PartSize(ctx context.Context, req *third.PartSizeReq) (*th
 	return &third.PartSizeResp{Size: size}, nil
 }
 
-// DefaultMaxUploadSize is the largest upload when the configuration sets none: above the
+// defaultMaxUploadSize is the largest upload when the configuration sets none: above the
 // clients' own limits (100 MiB per attachment on the app, 256 MiB for web attachments) plus
 // the encryption overhead.
-const DefaultMaxUploadSize int64 = 512 << 20
+const defaultMaxUploadSize int64 = 512 << 20
 
 func (t *thirdServer) maxUploadSize() int64 {
 	if t.config.RpcConfig.Object.MaxUploadSize > 0 {
 		return t.config.RpcConfig.Object.MaxUploadSize
 	}
-	return DefaultMaxUploadSize
+	return defaultMaxUploadSize
 }
 
 // checkUploadSize refuses an upload larger than the server allows. Clients check sizes too,
 // but nothing stopped a modified one from storing files of any size.
 func (t *thirdServer) checkUploadSize(size int64) error {
-	if size < 0 {
-		return errs.ErrArgs.WrapMsg("size must not be negative")
-	}
 	if limit := t.maxUploadSize(); size > limit {
 		return errs.ErrArgs.WrapMsg("file too large", "size", size, "max", limit)
 	}
@@ -82,10 +79,10 @@ func (t *thirdServer) checkUploadSize(size int64) error {
 }
 
 func (t *thirdServer) InitiateMultipartUpload(ctx context.Context, req *third.InitiateMultipartUploadReq) (*third.InitiateMultipartUploadResp, error) {
-	if err := t.checkUploadSize(req.Size); err != nil {
+	if err := t.checkUploadName(ctx, req.Name); err != nil {
 		return nil, err
 	}
-	if err := t.checkUploadName(ctx, req.Name); err != nil {
+	if err := t.checkUploadSize(req.Size); err != nil {
 		return nil, err
 	}
 	expireTime := time.Now().Add(t.defaultExpire)
@@ -170,6 +167,7 @@ func (t *thirdServer) CompleteMultipartUpload(ctx context.Context, req *third.Co
 		return nil, err
 	}
 	// The parts may hold more than the size declared at the start; the stored object counts.
+	// An oversized object is left to the bucket's lifecycle policy; no record points at it.
 	if err := t.checkUploadSize(result.Size); err != nil {
 		return nil, err
 	}
@@ -223,10 +221,10 @@ func (t *thirdServer) InitiateFormData(ctx context.Context, req *third.InitiateF
 	if req.Size <= 0 {
 		return nil, errs.ErrArgs.WrapMsg("size must be greater than 0")
 	}
-	if err := t.checkUploadSize(req.Size); err != nil {
+	if err := t.checkUploadName(ctx, req.Name); err != nil {
 		return nil, err
 	}
-	if err := t.checkUploadName(ctx, req.Name); err != nil {
+	if err := t.checkUploadSize(req.Size); err != nil {
 		return nil, err
 	}
 	var duration time.Duration
@@ -303,6 +301,7 @@ func (t *thirdServer) CompleteFormData(ctx context.Context, req *third.CompleteF
 		return nil, servererrs.ErrData.WrapMsg("file size mismatch")
 	}
 	// The id comes back from the client, so the stored object's size is what is checked.
+	// An oversized object is left to the bucket's lifecycle policy; no record points at it.
 	if err := t.checkUploadSize(info.Size); err != nil {
 		return nil, err
 	}

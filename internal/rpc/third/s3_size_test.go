@@ -1,8 +1,21 @@
+// Copyright © 2023 OpenIM. All rights reserved.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 package third
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 
@@ -55,7 +68,7 @@ func uploader() context.Context {
 func TestInitiateMultipartUploadRefusesOversizedFiles(t *testing.T) {
 	srv, db := sizeServer(1000)
 	_, err := srv.InitiateMultipartUpload(uploader(), &third.InitiateMultipartUploadReq{Hash: "h", Name: "alice/f", Size: 1001, MaxParts: 1})
-	if !errors.Is(err, errs.ErrArgs) || db.initiated != 0 {
+	if !errs.ErrArgs.Is(err) || db.initiated != 0 {
 		t.Fatalf("oversized upload: err=%v initiated=%d", err, db.initiated)
 	}
 	if _, err := srv.InitiateMultipartUpload(uploader(), &third.InitiateMultipartUploadReq{Hash: "h", Name: "alice/f", Size: 1000, MaxParts: 1}); err != nil || db.initiated != 1 {
@@ -67,7 +80,7 @@ func TestCompleteMultipartUploadChecksStoredSize(t *testing.T) {
 	srv, db := sizeServer(1000)
 	db.completedSize = 5000 // more than was declared at the start
 	_, err := srv.CompleteMultipartUpload(uploader(), &third.CompleteMultipartUploadReq{UploadID: "u", Name: "alice/f", Parts: []string{"p"}})
-	if !errors.Is(err, errs.ErrArgs) || db.stored != 0 {
+	if !errs.ErrArgs.Is(err) || db.stored != 0 {
 		t.Fatalf("oversized completed object: err=%v stored=%d", err, db.stored)
 	}
 }
@@ -75,14 +88,14 @@ func TestCompleteMultipartUploadChecksStoredSize(t *testing.T) {
 func TestInitiateFormDataRefusesOversizedFiles(t *testing.T) {
 	srv, db := sizeServer(1000)
 	_, err := srv.InitiateFormData(uploader(), &third.InitiateFormDataReq{Name: "alice/f", Size: 1001})
-	if !errors.Is(err, errs.ErrArgs) || db.formData != 0 {
+	if !errs.ErrArgs.Is(err) || db.formData != 0 {
 		t.Fatalf("oversized form upload: err=%v formData=%d", err, db.formData)
 	}
 }
 
 func TestMaxUploadSizeDefault(t *testing.T) {
 	srv, _ := sizeServer(0)
-	if srv.maxUploadSize() != DefaultMaxUploadSize || DefaultMaxUploadSize < 256<<20 {
+	if srv.maxUploadSize() != defaultMaxUploadSize || defaultMaxUploadSize < 256<<20 {
 		t.Fatalf("default max upload %d", srv.maxUploadSize())
 	}
 	if err := srv.checkUploadSize(100 << 20); err != nil {

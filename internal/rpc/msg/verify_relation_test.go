@@ -1,3 +1,17 @@
+// Copyright © 2023 OpenIM. All rights reserved.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 package msg
 
 import (
@@ -9,38 +23,43 @@ import (
 	"github.com/openimsdk/tools/errs"
 )
 
-func TestPeerRelationRefusesBlockedThenNonFriends(t *testing.T) {
-	ctx := context.Background()
-	relation := func(blocked, friends bool) (func(context.Context, string, string) (bool, error), func(context.Context, string, string) (bool, error)) {
-		return func(context.Context, string, string) (bool, error) { return blocked, nil },
-			func(context.Context, string, string) (bool, error) { return friends, nil }
-	}
-	code := func(err error) int {
-		var coded errs.CodeError
-		if errors.As(err, &coded) {
-			return coded.Code()
-		}
-		return 0
-	}
+// fakeRelations answers the friend cache's two lookups from fixed values.
+type fakeRelations struct {
+	blocked, friends bool
+	err              error
+}
+
+func (f fakeRelations) IsBlack(context.Context, string, string) (bool, error) {
+	return f.blocked, f.err
+}
+
+func (f fakeRelations) IsFriend(context.Context, string, string) (bool, error) {
+	return f.friends, f.err
+}
+
+func TestCheckPeerRelationRefusesBlockedThenNonFriends(t *testing.T) {
 	cases := []struct {
 		name                    string
 		blocked, friend, verify bool
-		want                    int
+		want                    errs.CodeError
 	}{
-		{"blocked by the peer", true, true, true, servererrs.BlockedByPeer},
-		{"blocked wins over not being a friend", true, false, true, servererrs.BlockedByPeer},
-		{"not the peer's friend", false, false, true, servererrs.NotPeersFriend},
-		{"friends", false, true, true, 0},
-		{"strangers without friendVerify", false, false, false, 0},
+		{"blocked by the peer", true, true, true, servererrs.ErrBlockedByPeer},
+		{"blocked wins over not being a friend", true, false, true, servererrs.ErrBlockedByPeer},
+		{"not the peer's friend", false, false, true, servererrs.ErrNotPeersFriend},
+		{"friends", false, true, true, nil},
+		{"strangers without friendVerify", false, false, false, nil},
 	}
 	for _, c := range cases {
-		black, friend := relation(c.blocked, c.friend)
-		if got := code(peerRelation(ctx, "a", "b", c.verify, black, friend)); got != c.want {
-			t.Errorf("%s: code %d, want %d", c.name, got, c.want)
+		m := &msgServer{relations: fakeRelations{blocked: c.blocked, friends: c.friend}, config: &Config{}}
+		m.config.RpcConfig.FriendVerify = c.verify
+		err := m.checkPeerRelation(context.Background(), "a", "b")
+		if c.want == nil && err != nil || c.want != nil && !c.want.Is(err) {
+			t.Errorf("%s: err %v, want %v", c.name, err, c.want)
 		}
 	}
-	failing := func(context.Context, string, string) (bool, error) { return false, errors.New("cache down") }
-	if err := peerRelation(ctx, "a", "b", true, failing, failing); err == nil {
+	m := &msgServer{relations: fakeRelations{err: errors.New("cache down")}, config: &Config{}}
+	m.config.RpcConfig.FriendVerify = true
+	if err := m.checkPeerRelation(context.Background(), "a", "b"); err == nil {
 		t.Fatal("a failed lookup let the message through")
 	}
 }

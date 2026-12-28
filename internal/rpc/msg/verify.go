@@ -200,23 +200,17 @@ func (m *msgServer) modifyMessageByUserMessageReceiveOpt(ctx context.Context, us
 // peer blocked them (1302), and with friendVerify when they are not the peer's friend (1303).
 // Sending and revoking one's own message both go by it (XIM: only friends message each other).
 func (m *msgServer) checkPeerRelation(ctx context.Context, sendID, recvID string) error {
-	return peerRelation(ctx, sendID, recvID, m.config.RpcConfig.FriendVerify, m.FriendLocalCache.IsBlack, m.FriendLocalCache.IsFriend)
-}
-
-func peerRelation(ctx context.Context, sendID, recvID string, friendVerify bool,
-	isBlack func(ctx context.Context, possibleBlackUserID, userID string) (bool, error),
-	isFriend func(ctx context.Context, possibleFriendUserID, userID string) (bool, error)) error {
-	black, err := isBlack(ctx, sendID, recvID)
+	black, err := m.relations.IsBlack(ctx, sendID, recvID)
 	if err != nil {
 		return err
 	}
 	if black {
 		return servererrs.ErrBlockedByPeer.Wrap()
 	}
-	if !friendVerify {
+	if !m.config.RpcConfig.FriendVerify {
 		return nil
 	}
-	friend, err := isFriend(ctx, sendID, recvID)
+	friend, err := m.relations.IsFriend(ctx, sendID, recvID)
 	if err != nil {
 		return err
 	}

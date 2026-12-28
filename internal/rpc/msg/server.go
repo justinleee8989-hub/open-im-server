@@ -55,6 +55,12 @@ type Config struct {
 	Discovery          config.Discovery
 }
 
+// peerRelations is the part of the friend cache that checkPeerRelation reads.
+type peerRelations interface {
+	IsBlack(ctx context.Context, possibleBlackUserID, userID string) (bool, error)
+	IsFriend(ctx context.Context, possibleFriendUserID, userID string) (bool, error)
+}
+
 // MsgServer encapsulates dependencies required for message handling.
 type msgServer struct {
 	msg.UnimplementedMsgServer
@@ -62,6 +68,7 @@ type msgServer struct {
 	MsgDatabase            controller.CommonMsgDatabase     // Interface for message database operations.
 	UserLocalCache         *rpccache.UserLocalCache         // Local cache for user data.
 	FriendLocalCache       *rpccache.FriendLocalCache       // Local cache for friend data.
+	relations              peerRelations                    // FriendLocalCache, as seen by checkPeerRelation.
 	GroupLocalCache        *rpccache.GroupLocalCache        // Local cache for group data.
 	ConversationLocalCache *rpccache.ConversationLocalCache // Local cache for conversation data.
 	Handlers               MessageInterceptorChain          // Chain of handlers for processing messages.
@@ -147,6 +154,7 @@ func Start(ctx context.Context, config *Config, client discovery.SvcDiscoveryReg
 		adminUserIDs:           config.Share.IMAdminUser.UserIDs,
 	}
 
+	s.relations = s.FriendLocalCache
 	s.notificationSender = notification.NewNotificationSender(&config.NotificationConfig, notification.WithLocalSendMsg(s.SendMsg))
 	s.msgNotificationSender = NewMsgNotificationSender(config, notification.WithLocalSendMsg(s.SendMsg))
 
